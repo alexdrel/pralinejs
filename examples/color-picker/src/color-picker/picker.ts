@@ -14,7 +14,7 @@ export class ColorPicker implements Params {
 
   constructor(mount: HTMLElement, hex = "#5979e8") {
     this.model = new Signal(ColorModel.fromHex(hex));
-    const channels = ["0", "1", "2"].map((channel) => ({ channel }));
+    const channels = ["0", "1", "2"].map((channel) => [{ channel }]);
     const { fragment, refs, channelsRefs } = materialize(template, [{ channels }, this]);
     this.refs = refs;
     this.channelsRefs = channelsRefs!;

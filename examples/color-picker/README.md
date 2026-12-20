@@ -66,14 +66,14 @@ Each slider combines a local channel with a shared handler:
 The constructor creates the widget and its channels in one call:
 
 ```ts
-const channels = ["0", "1", "2"].map((channel) => ({ channel }));
+const channels = ["0", "1", "2"].map((channel) => [{ channel }]);
 const { fragment, refs, channelsRefs } = materialize(template, [{ channels }, this]);
 this.refs = refs;
 this.channelsRefs = channelsRefs!;
 mount.appendChild(fragment);
 ```
 
-The first source supplies the named template's initial channel parameters. Each entry supplies its local `channel`; shared parameters come from the surrounding sources, so `this` supplies `changeChannel`, automatically bound to the component. The controls are inserted at the native template's location during materialization.
+The first source supplies the named template's initial channel parameters. Each row uses an array of partial sources: its local source supplies `channel`, and the surrounding `this` supplies `changeChannel`, automatically bound to the component. A plain row object would require the full row contract. The controls are inserted at the native template's location during materialization.
 
 The returned `channelsRefs` array holds each channel's typed refs. It is optional because unpopulated templates add no result property; the assertion here reflects that this call explicitly supplies the channel parameters. These refs are retained for later DOM updates. The array describes this initial population only, rather than tracking future anchor population calls.
 

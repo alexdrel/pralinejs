@@ -19,6 +19,8 @@ function nativeElementType(element: ElementInfo): string {
 }
 
 function parameterType(uses: ParameterUse[]): string {
+  if (uses.some((use) => use.kind === "number")) return "number";
+  if (uses.some((use) => use.kind === "boolean")) return "boolean";
   if (uses.some((use) => use.kind === "string")) return "string";
   if (uses.every((use) => use.kind === "content")) return "ParamContent";
   let result = "";
@@ -51,7 +53,9 @@ function propertyType(value: PropertyValue, path: string): string {
     case "blueprint":
       return `typeof ${path}`;
     case "rows":
-      return value.blueprint.params.size ? `readonly Partial<${templateTypeName(path)}.Params>[]` : "readonly object[]";
+      return value.blueprint.params.size
+        ? `readonly (${templateTypeName(path)}.Params | readonly Partial<${templateTypeName(path)}.Params>[])[]`
+        : "readonly object[]";
   }
 }
 

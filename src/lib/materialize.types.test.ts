@@ -1,5 +1,6 @@
 // Compile-time tests, included by npm run check. These functions are never called.
 import { appendChild, materialize, type Blueprint } from "./materialize.ts";
+import type { TemplateAnchor } from "./types.ts";
 
 type Params = { activate: (event: PointerEvent) => void };
 type Refs = { input: HTMLInputElement };
@@ -9,12 +10,27 @@ type ItemParams = { value: string; label: string };
 declare const form: Blueprint<Params, Refs, Ids>;
 declare const plain: Blueprint<object, { root: HTMLDivElement }>;
 declare const item: Blueprint<ItemParams, { label: HTMLSpanElement }>;
-declare const list: Blueprint<{ items?: readonly Partial<ItemParams>[] }, object, object, { items: typeof item }>;
+declare const list: Blueprint<{ items?: readonly (ItemParams | readonly Partial<ItemParams>[])[] }, object, object, { items: typeof item }>;
 declare const nested: Blueprint<{ history: { undo: () => void } }>;
 declare const grouped: Blueprint<object, object, object, { menu: { rows: typeof item } }>;
 
 type TemplatesOf<Value> = Value extends Blueprint<infer _Params, infer _Refs, infer _Ids, infer Templates> ? Templates : never;
 declare const children: TemplatesOf<typeof list>;
+
+export function anchorParameterTypes(anchor: TemplateAnchor<ItemParams, Refs>) {
+  for (const method of [anchor.replaceItems, anchor.appendItems, anchor.prependItems]) {
+    method([{ value: "one", label: "One" }])[0].input.focus();
+    method([[{ value: "one" }, { label: "One" }]]);
+    method([[{ value: "one" }]]);
+    // @ts-expect-error Single-source rows require all parameters.
+    method([{ value: "one" }]);
+    // @ts-expect-error Partial sources still check known parameter types.
+    method([[{ value: 1 }]]);
+  }
+  materialize(list, { items: [[{ value: "one" }, { label: "One" }]] });
+  // @ts-expect-error Initial single-source rows also require all parameters.
+  materialize(list, { items: [{ value: "one" }] });
+}
 
 export function rawRefTypes(owner: Document) {
   const { refs, ids } = materialize([["button", { id: "undo", ref: "{{edit.undo}}" }]], {}, owner);

@@ -10,7 +10,7 @@ export function attachTemplate(anchor: HTMLTemplateElement, nodes: readonly Para
     if (anchor.parentNode) parent = anchor.parentNode;
     const content = owner.createDocumentFragment();
     const instances: object[] = [];
-    for (const row of rows) instances.push(appendChild(content, nodes, [row, ...shared]));
+    for (const row of rows) instances.push(appendChild(content, nodes, [...(Array.isArray(row) ? row : [row]), ...shared]));
 
     const attached = anchor.parentNode === parent;
     if (mode === "replace") {

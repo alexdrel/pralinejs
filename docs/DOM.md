@@ -61,6 +61,16 @@ Content parameters accept strings, JsonML nodes, or lists of nodes. Ordinary att
 
 A class can `implement Params` and pass its instance directly to `materialize(nodes, this)`. Parameters can also be supplied as an ordered array, such as `[row, component]`. Dotted paths such as `{{history.undo}}` traverse supplied objects and generate nested Params types. Lookup selects the first source containing the first path segment, including prototype properties and getters; a missing nested property does not fall through to another source. Callable parameters bind to the object containing the final property, so `history.undo` runs with `history` as its receiver. Embedded template rows use the same rules with row sources before shared sources. Missing paths report the full parameter name.
 
+Whole attribute placeholders can specify `:string`, `:number`, or `:boolean`. The annotation determines the generated parameter type; substitution stringifies the supplied value without runtime type checking. A leading `?` omits the attribute when its value is falsy. A truthy boolean emits an empty attribute; other truthy values emit their string representation. Without an annotation, `?` infers `boolean`.
+
+```html
+<button disabled="{{?disabled}}">Check out</button>
+<div aria-expanded="{{expanded:boolean}}"></div>
+<input min="{{minimum:number}}" data-count="{{?count:number}}">
+```
+
+Thus `expanded: false` emits `aria-expanded="false"`, while `disabled: false` omits `disabled`. Conditional substitution also omits `0`, `""`, `null`, `undefined`, and `NaN` at runtime, regardless of the generated type. Missing parameters still fail. Annotations and conditions require a whole attribute value and cannot be used for event handlers, `$init`, refs, or content parameters. A parameter used with incompatible types fails conversion; use separate parameters when the same application value needs different representations.
+
 The optional third materializer argument is an owner `Document`, useful when constructing nodes in another document or in DOM tests.
 
 ### Script and style content
@@ -93,10 +103,10 @@ export interface Templates {
 
 The fourth `Blueprint` type argument carries this collection. Dotted template names produce nested groups, and each child blueprint carries its own collection. Nested parameters remain in their own contracts. This metadata describes the nested blueprints; input checking follows the simple Params/Partial<Params>[] rule.
 
-The generated outer `Params` includes its own inputs and `themeItem?: readonly Partial<ThemeItem.Params>[]` for optional initial population. Nested template parameters and refs stay in the template's own contracts; they are not promoted into the outer contract. Component methods can supply shared row parameters alongside initial population:
+The generated outer `Params` includes its own inputs and `themeItem?: readonly (ThemeItem.Params | readonly Partial<ThemeItem.Params>[])[]` for optional initial population. Each row follows the same rule as `materialize`: a plain object must satisfy the full contract; an array accepts partial sources. Nested template parameters and refs stay in the template's own contracts; they are not promoted into the outer contract. Component methods can supply shared row parameters alongside initial population:
 
 ```ts
-const params = { themeItem: themes } satisfies Partial<Params>;
+const params = { themeItem: themes.map((theme) => [theme]) } satisfies Partial<Params>;
 const { fragment, refs, themeItemRefs } = materialize(nodes, [component, params]);
 ```
 
@@ -114,6 +124,34 @@ const prepended = refs.themeItem.prependItems(firstThemes);
 
 Each call returns the refs of the instances it creates. For a template with parameters and refs, the anchor is typed as `TemplateAnchor<ThemeItem.Params, ThemeItem.Refs>` and returns `ThemeItem.Refs[]`. These are separate arrays; the original materialization result is unchanged.
 
+### Replacing a list from application data
+
+Place the named template inside the container whose rows it owns:
+
+```html
+<div class="films">
+  <template ref="{{filmCard}}">
+    <article>
+      <h2>{{title}}</h2>
+      <button onClick="{{open}}">Details</button>
+    </article>
+  </template>
+</div>
+```
+
+After materializing the outer blueprint, update the list through its anchor:
+
+```ts
+refs.filmCard.replaceItems(
+  films.map((film) => ({
+    title: film.title,
+    open: () => openFilm(film),
+  })),
+);
+```
+
+This replaces a loop that materializes each card, collects fragments, and calls `replaceChildren`. An empty array clears the rows. The anchor and its container remain mounted; surrounding controls retain their elements and handlers. Application code decides when to call the method, for example after a model request completes. No separate container ref is needed solely for replacing rows.
+
 The optional second method argument is `above = false`. It selects the region before or after the anchor; append/prepend order is relative to the existing nodes in that region. Replacement removes all sibling nodes on the chosen side, including text and comments. If the anchor has been removed, the methods use its saved parent and operate on all of that parent's children. Native DOM methods retain their meanings.
 
 Population uses the JsonML blueprint, not the native template's `.content`. Initial population and later anchor calls use the same mechanism. The exported blueprint has no DOM parent and can be reused independently. Dotted template refs follow the same structure: `ref="{{menu.item}}"` exports the runtime value `menu.item` and type namespace `Menu.Item`, exposes `refs.menu.item`, and reads initial rows from `params.menu.item`. A template without a ref remains native inert markup, without a named export or initial population.
@@ -126,7 +164,7 @@ If the entire file is one named template, ignoring surrounding whitespace and co
 
 Import `{ row }` and materialize its content directly with `materialize(row, { text: "Hello" })`; its parameters and returned refs are inferred just like an outer fragment. Templates without parameters omit `Params`; their embedded anchors use `object` for that type argument when refs are present, and initial row inputs are `readonly object[]`. Anchors without either contract use bare `TemplateAnchor`. A blueprint with no contracts needs no namespace.
 
-Each row's parameters take precedence over the surrounding materialization's shared parameters. A handler such as `selectTheme` can be supplied once, while rows contain the varying data. Anchor methods retain those shared bindings for later population. Row inputs use `Partial`; required values missing from both row and shared sources fail at runtime. The type checker does not verify their combined completeness.
+Each row's parameters take precedence over the surrounding materialization's shared parameters. A handler such as `selectTheme` can be supplied once, while rows contain the varying data. Anchor methods retain those shared bindings for later population. All three methods use the same row contract as initial population: plain row objects require full `Params`; arrays of row sources accept `Partial<Params>`. For example, `anchor.replaceItems([[{ title: "One" }]])` explicitly relies on other sources for remaining parameters, while `anchor.replaceItems([{ title: "One" }])` requires `title` to satisfy the entire contract. Sources are searched in order, followed by the saved surrounding sources; methods retain their receivers. The type checker does not verify combined completeness for source arrays, and missing values fail at runtime.
 
 ## Generated contracts
 

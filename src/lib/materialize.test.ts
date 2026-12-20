@@ -4,6 +4,22 @@ import { Window } from "happy-dom";
 import { type XMLChild } from "@alexdrel/jsonml-ts";
 import { appendChild, materialize, type ParamNode, type Blueprint } from "./materialize.ts";
 
+test("conditional attributes control presence independently of typed stringification", () => {
+  const document = new Window().document as unknown as Document;
+  for (const disabled of [true, false, 0, "", undefined]) {
+    const { fragment } = materialize(
+      [["button", { disabled: "{{?disabled}}", "aria-expanded": "{{expanded:boolean}}", tabindex: "{{index:number}}" }]],
+      { disabled, expanded: false, index: 0 },
+      document,
+    );
+    const button = fragment.firstElementChild as HTMLButtonElement;
+    assert.equal(button.disabled, Boolean(disabled));
+    assert.equal(button.getAttribute("disabled"), disabled ? "" : null);
+    assert.equal(button.getAttribute("aria-expanded"), "false");
+    assert.equal(button.tabIndex, 0);
+  }
+});
+
 test("script and style parameters require permission that never becomes a DOM attribute", () => {
   const document = new Window().document as unknown as Document;
   for (const tag of ["script", "style"]) {

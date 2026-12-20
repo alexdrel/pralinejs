@@ -1,6 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseHtml, validate } from "./index.ts";
+import { parseHtml, validate, compileHtml } from "./index.ts";
+
+test("attribute annotations generate primitive contracts and reject incompatible uses", () => {
+  const output = compileHtml(
+    '<button disabled="{{?disabled}}" aria-expanded="{{expanded:boolean}}" data-count="{{?count:number}}" title="{{label:string}}"></button>',
+    "dts",
+  );
+  for (const property of ["disabled: boolean", "expanded: boolean", "count: number", "label: string"]) assert.ok(output.includes(property));
+  for (const source of [
+    '<p title="{{value:number}}" data-value="{{value:boolean}}"></p>',
+    '<p title="{{value:number}}">{{value}}</p>',
+    '<p title="{{?value}}" data-value="{{value}}"></p>',
+  ])
+    assert.throws(() => validate(parseHtml(source)), /Incompatible uses/);
+  for (const source of [
+    '<p title="{{value:object}}"></p>',
+    '<p title="Hi {{?value}}"></p>',
+    "<p>{{value:number}}</p>",
+    '<button onClick="{{click:boolean}}"></button>',
+  ]) {
+    assert.throws(() => compileHtml(source, "dts"), /Unknown parameter type|whole attribute|attribute value|Callable attribute/);
+  }
+});
 
 test("capitalized template namespaces reject ambiguous names and root contract collisions", () => {
   for (const names of [

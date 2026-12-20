@@ -29,7 +29,11 @@ function validateContract(contract: Contract, kind: "params" | "refs" | "ids" | 
       if (value?.kind === "parameter") {
         const handlers = value.uses.some((use) => use.kind === "event" || use.kind === "init");
         const values = value.uses.some((use) => use.kind === "string" || use.kind === "content");
-        if (handlers && values) throw new Error(`Incompatible uses of template parameter: ${path}`);
+        const number = value.uses.some((use) => use.kind === "number");
+        const boolean = value.uses.some((use) => use.kind === "boolean");
+        if ((handlers && values) || (number && (boolean || handlers || values)) || (boolean && (handlers || values))) {
+          throw new Error(`Incompatible uses of template parameter: ${path}`);
+        }
       }
       fields(property.fields, `${path}.`);
     }

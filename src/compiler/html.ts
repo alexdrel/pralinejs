@@ -1,6 +1,6 @@
 import { type DefaultTreeAdapterTypes, html, parseFragment } from "parse5";
 import { type ReadonlyXmlElement, type XMLChild, xmlComment, xmlElement } from "@alexdrel/jsonml-ts";
-import { placeholders } from "../lib/template.ts";
+import { placeholders, attributeParamType } from "../lib/template.ts";
 import { referencePath } from "../lib/paths.ts";
 import { Blueprint, type ElementInfo, type HtmlModule } from "./model.ts";
 
@@ -77,12 +77,16 @@ export class HtmlParser {
       if (name !== "ref") {
         for (const match of placeholders(value)) {
           const whole = match[0] === value;
+          const type = attributeParamType(match, whole);
+          if ((name === "$init" || name.startsWith("on")) && (match.groups!.conditional || match.groups!.type)) {
+            throw new Error(`Callable attribute ${name} cannot use a type annotation or condition.`);
+          }
           if (whole && name.startsWith("on") && name.length > 2) {
             const event = name[2].toLowerCase() + name.slice(3);
-            blueprint.parameter(match[1], { kind: "event", name: event });
+            blueprint.parameter(match[2], { kind: "event", name: event });
           } else if (whole && name === "$init") {
-            blueprint.parameter(match[1], { kind: "init", element });
-          } else blueprint.parameter(match[1], { kind: "string" });
+            blueprint.parameter(match[2], { kind: "init", element });
+          } else blueprint.parameter(match[2], { kind: type });
         }
       }
       entries.push([prefix ? `${prefix}:${name}` : name, value]);
@@ -92,7 +96,10 @@ export class HtmlParser {
 
   node(node: ParsedNode, blueprint: Blueprint, namespace: string = html.NS.HTML): XMLChild {
     if ("value" in node) {
-      for (const match of placeholders(node.value)) blueprint.parameter(match[1], { kind: "content" });
+      for (const match of placeholders(node.value)) {
+        if (match.groups!.conditional || match.groups!.type) throw new Error("Typed and conditional parameters require an attribute value.");
+        blueprint.parameter(match[2], { kind: "content" });
+      }
       return node.value;
     }
     if ("data" in node) return xmlComment(node.data);

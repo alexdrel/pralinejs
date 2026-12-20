@@ -1,10 +1,19 @@
 import { resolve } from "node:path";
+import { chmod } from "node:fs/promises";
 import { defineConfig } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 
 const externalPackages = [...Object.keys(packageJson.dependencies), ...Object.keys(packageJson.peerDependencies)];
 
 export default defineConfig({
+  plugins: [
+    {
+      name: "executable-cli",
+      async writeBundle(options) {
+        await chmod(resolve(options.dir!, "cli.js"), 0o755);
+      },
+    },
+  ],
   build: {
     outDir: "dist",
     emptyOutDir: false,

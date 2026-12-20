@@ -39,7 +39,7 @@ export type Blueprint<Params = object, Refs = object, Ids = object, Templates = 
 
 /// TemplateAnchor
 export interface TemplateAnchor<Params = object, Refs = object> {
-  replaceItems(rows: readonly Partial<Params>[], above?: boolean): Refs[];
-  appendItems(rows: readonly Partial<Params>[], above?: boolean): Refs[];
-  prependItems(rows: readonly Partial<Params>[], above?: boolean): Refs[];
+  replaceItems(rows: readonly (Params | readonly Partial<Params>[])[], above?: boolean): Refs[];
+  appendItems(rows: readonly (Params | readonly Partial<Params>[])[], above?: boolean): Refs[];
+  prependItems(rows: readonly (Params | readonly Partial<Params>[])[], above?: boolean): Refs[];
 }

@@ -136,9 +136,30 @@ function addTask(title: string) {
 addTask("Read a chapter");
 ```
 
-Each row gets its own refs and handlers. Templates can also be populated during outer materialization or through their anchor's `replaceItems`, `appendItems`, and `prependItems` methods.
+Each row gets its own refs and handlers. For a list supplied by a model or request, the anchor can construct and replace all rows directly:
+
+```ts
+refs.taskItem.replaceItems(
+  tasks.map((task) => ({
+    title: task.title,
+    remove: () => completeTask(task.id),
+  })),
+);
+```
+
+Here `tasks` and `completeTask` belong to the application; it calls this update again when its list changes. `replaceItems` removes siblings after the anchor and inserts the new rows there. Keep the anchor in a dedicated list container. Pass `true` as the second argument to operate before it instead. `appendItems` and `prependItems` add rows without replacing existing ones; all three methods return the created rows' refs. No separate fragment-building loop is needed. Templates can also receive initial rows during outer materialization.
 
 Parameter sources can be plain objects, class instances, or ordered arrays such as `[row, component]`. Methods are bound to the object that owns them, including when reached through a nested parameter path.
+
+Whole attribute placeholders support explicit `string`, `number`, and `boolean` types. A leading `?` controls omission independently of the type:
+
+```html
+<button disabled="{{?disabled}}">Check out</button>
+<div aria-expanded="{{expanded:boolean}}"></div>
+<input min="{{minimum:number}}" data-count="{{?count:number}}">
+```
+
+Annotations generate parameter types; their values are stringified at runtime. `?` omits falsy values and otherwise emits the value, with truthy booleans producing an empty attribute. Without an annotation, `?` infers `boolean`. Thus `expanded: false` emits `aria-expanded="false"`, while `disabled: false` omits `disabled`. These are construction-time parameters; later changes use native DOM APIs.
 
 The [Todo example](examples/todo/README.md) develops this pattern into a small application. The [DOM reference](docs/DOM.md) covers nested parameters, template population, IDs, namespaces, and generated types.
 
@@ -161,6 +182,69 @@ Ordinary strings become text nodes, including characters that look like HTML. At
 ## State and composition
 
 Praline constructs the DOM but does not manage application state. Components can hold local values, work with application models, or subscribe to shared state. DOM updates remain explicit.
+
+One approach is a function that receives a mount and a model, then returns the operations its parent needs. Its `films.html` defines the controls and repeated markup:
+
+```html
+<section>
+  <button onClick="{{refresh}}">Refresh</button>
+  <div>
+    <template ref="{{filmCard}}">
+      <article>
+        <h2>{{title}}</h2>
+        <button onClick="{{open}}">Details</button>
+      </article>
+    </template>
+  </div>
+</section>
+```
+
+```ts
+import { materialize } from "@alexdrel/pralinejs";
+import template from "./films.html.js";
+import type { FilmModel } from "./model.js";
+
+export function FilmList(mount: HTMLElement, model: FilmModel) {
+  let disposed = false;
+
+  const { fragment, refs } = materialize(template, {
+    refresh: () => void load(),
+  });
+  mount.appendChild(fragment);
+
+  async function load() {
+    const films = await model.listFilms();
+    if (disposed) return;
+
+    refs.filmCard.replaceItems(
+      films.map((film) => ({
+        title: film.title,
+        open: () => model.openFilm(film.id),
+      })),
+    );
+  }
+
+  return {
+    load,
+    dispose() {
+      disposed = true;
+      mount.replaceChildren();
+    },
+  };
+}
+```
+
+The containing view composes components with ordinary function calls:
+
+```ts
+const films = FilmList(filmsMount, model);
+await films.load();
+
+// When closing the containing view:
+films.dispose();
+```
+
+The caller supplies the model and a dedicated mount; the component owns its elements and updates. Disposal clears the mount and prevents pending results from updating it. The caller retains ownership of the model's lifetime. `FilmModel`, request cancellation, overlapping reads, and error handling belong to the application; this sketch only shows the component boundary. Components that subscribe to shared state also release their subscriptions during disposal.
 
 The [color picker](examples/color-picker/README.md) shows a component embedded in an ordinary page. An immutable color model travels through a [Perky](https://github.com/alexdrel/perky) signal; both the widget and its host subscribe to it. A functional color-map component owns pointer interactions and shares the same model. Explicit disposal releases subscriptions. Perky is an optional companion, rather than a Praline runtime dependency.
 

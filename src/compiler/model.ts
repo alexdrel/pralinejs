@@ -6,7 +6,7 @@ export type ElementInfo = {
   anchor?: { name: string; blueprint: Blueprint };
 };
 
-export type ParameterUse = { kind: "content" | "string" } | { kind: "event"; name: string } | { kind: "init"; element: ElementInfo };
+export type ParameterUse = { kind: "content" | "string" | "number" | "boolean" } | { kind: "event"; name: string } | { kind: "init"; element: ElementInfo };
 
 export type PropertyValue =
   | { kind: "parameter"; uses: ParameterUse[] }

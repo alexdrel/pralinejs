@@ -138,24 +138,24 @@ test("rows override shared parameters, including handlers, on initial and later 
     nodes,
     [
       { label: "Shared label", click: () => clicks.push("shared") },
-      { items: [{ value: "A" }, { value: "B", label: "Row label", click: () => clicks.push("row") }] },
+      { items: [[{ value: "A" }, { label: "First source" }, { label: "Ignored" }], { value: "B", label: "Row label", click: () => clicks.push("row") }] },
     ],
     document,
   );
   const items = refs.items as HTMLTemplateElement & TemplateAnchor<Row>;
   const parent = items.parentElement!;
   const buttons = parent.querySelectorAll("button");
-  assert.equal(buttons[0].title, "Shared label");
+  assert.equal(buttons[0].title, "First source");
   assert.equal(buttons[1].title, "Row label");
   buttons[0].click();
   buttons[1].click();
-  items.replaceItems([{ value: "C" }]);
+  items.replaceItems([[{ value: "C" }]]);
   const replacement = parent.querySelector("button")!;
   assert.equal(replacement.textContent, "C");
   assert.equal(replacement.title, "Shared label");
   replacement.click();
   assert.deepEqual(clicks, ["shared", "row", "shared"]);
-  assert.throws(() => items.replaceItems([{}]), /Missing template parameter: value/);
+  assert.throws(() => items.replaceItems([[{}]]), /Missing template parameter: value/);
 });
 
 test("template rows preserve shared and row instance receivers, including later updates", () => {
@@ -194,7 +194,7 @@ test("template rows preserve shared and row instance receivers, including later 
   assert.equal(buttons[1].title, "Shared");
   assert.equal(component.clicks, 1);
   assert.equal(row.clicks, 1);
-  refs.items.replaceItems([{ value: "Later" }]);
+  refs.items.replaceItems([[{ value: "Later" }]]);
   refs.items.parentElement!.querySelector("button")!.click();
   assert.equal(component.clicks, 2);
 });
